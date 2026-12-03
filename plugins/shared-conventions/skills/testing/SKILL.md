@@ -1,9 +1,9 @@
 ---
 name: testing
-description: Writing and running tests for SpaDES modules, toolkit packages, and simulation model accessory packages (e.g. LandR/LandR.CS/fireSenseUtils) — both unit tests (a single module, event, or helper function) and integration tests (multi-module workflows). Covers the tests/testthat/ layout and how CI runs it, building minimal in-memory rasters and data.tables, calling simInit()/spades(), reaching module-internal functions, and asserting on the returned simList. Use when the user asks to add, fix, or run tests for a module, simulation, or package.
+description: Writing, running and choosing tests for SpaDES modules, toolkit packages and R packages such as LandR: testthat layout, minimal fixtures, simInit()/spades() patterns, CI; what to test (scenarios, combinations, workflows, fault injection, before/after comparisons) and which findings to fix now. Use when adding, running or reviewing tests.
 metadata:
   ecosystem: SpaDES, LandR
-  version: "1.0"
+  version: "1.1"
 ---
 
 # SpaDES / LandR testing
@@ -102,7 +102,81 @@ Guidance:
 - Use `reproducible::Cache()` and prebuilt fixtures for expensive data prep; cache to a
   `tempdir()` so tests stay hermetic.
 - Assert on the **interface objects** passed between modules, plus a coarse end-state check.
-- Modules requiring downloads should have those inputs stubbed or supplied via `objects`.
+- Stub downloads, or supply them via `objects`, to keep tests fast; but keep one real
+  offline test of each download (see "Fault injection" below).
+- Assert on what each module receives, not only the end state: the probe module below
+  shows which module saw what, and when.
+
+## What to test
+
+The sections above say how to write a test. This says which cases to cover. It comes from
+the review of SpaDES.core#551, where a reviewer's reprexes found bugs the package's own
+tests did not. Each technique applies to one module, a toolkit change, or an R package
+function.
+
+1. **Scenario testing: the ways people will use it.** A module alone with every default
+   (all of `.inputObjects` runs), with the user's own objects, and in a typical project. A
+   toolkit change with a beginner's setup, an existing project that knows nothing of the
+   change, and an advanced one. A package function with the calls modules actually make.
+2. **Testing combinations: every way it can be called.** Each expected input supplied or
+   left to `.inputObjects` (both sides of every `suppliedElsewhere()`); every route an
+   object can arrive by (`objects`, `inputs`, `alreadyRun`, a module that creates it);
+   parameters at 0, NA and extremes; `sf` and `SpatVector`; several polygons, another CRS.
+   Check the **shape** of the result (class, features, columns), not only its size.
+3. **Workflow testing: across a project's life.** Several years, not one; a cached rerun;
+   outputs written to files and read back (attributes are lost); a data-preparation
+   `simInit()` whose saved outputs feed a main `simInit()`.
+4. **Fault injection: make failures happen.** Offline for real, with a fresh `inputPath`:
+   `Sys.setenv(https_proxy = "http://127.0.0.1:9", HTTPS_PROXY = "http://127.0.0.1:9")`.
+   Missing or empty files, a year with no fires, all-NA rasters, a suggested package not
+   installed. If an error tells the user what to do, test that doing it works. If a new
+   option inherits its default from an existing one, set the existing one alone.
+5. **Differential testing: compare two versions.** Before and after a change with the same
+   seed; cached and uncached; online and offline; old and new SpaDES.core or LandR; a
+   proposed alternative against the current code, on a few real study areas.
+
+### Which findings to fix now
+
+We have no measure of how often a case occurs, so do not guess one. For each finding,
+write down **what has to be true for it to happen** (e.g. "offline, *and* a module with a
+country `spatialExtent`, *and* never downloaded before"), and **how wide the change is**.
+Be honest about conditions that are not rare for us: HPC compute nodes are often offline,
+and `inputs =` with no `objects` is ordinary. A change every module or project goes
+through (`simInit()`, `setupProject()`, a widely used LandR function) deserves all five
+techniques; a change inside one module, fewer.
+
+- **Fix now** when the conditions are ordinary, or the change is wide and the fix cheap.
+- **Note it** (in the PR, or an issue) when it needs several uncommon conditions at once.
+  Do not let it hold up the work, and do not build machinery for it.
+
+A finding is not more important because it comes with a reprex, and a wide change is not
+wrong because careful testing finds corner cases.
+
+### The probe module (SpaDES)
+
+`scripts/probeModule.R` writes a module that records what it sees of chosen objects at
+`.inputObjects` and `init`. Put probes before and after a module to see what it receives
+and produces:
+
+```r
+## or source() it from GitHub: .../PredictiveEcology/AI/main/plugins/shared-conventions/skills/testing/scripts/probeModule.R
+source("scripts/probeModule.R")
+probeModule("probe", modulePath, objs = c("studyArea", "studyAreaReporting"))
+probeRun(spades(simInit(times = list(start = 0, end = 1), modules = "probe",
+                        objects = list(studyAreaReporting = sar),
+                        paths = list(modulePath = modulePath))))
+probeTable()
+#>   module         stage studyArea studyAreaReporting
+#> 1  probe .inputObjects      <NA>   2500 km2, 1 feat
+#> 2  probe          init      <NA>   2500 km2, 1 feat
+```
+
+`params`, `outputs`, `io` and `init` let a probe stand in for a real module.
+
+### Before replying to a reviewer
+
+Run every factual claim in the reply. On SpaDES.core#550 a posted reply said a failure
+"only happens near a border"; it happened anywhere, and the reviewer found it.
 
 ## Package tests
 

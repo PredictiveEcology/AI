@@ -11,3 +11,7 @@ path, and the experiment that would have settled it is almost always cheaper tha
 time spent arguing about it. The same applies to a null result: "no effect" and "the
 changed code never ran in this configuration" look identical in the output and mean
 entirely different things.
+
+The same goes for claims in a reply to a reviewer: run each one before posting. A reply
+on SpaDES.core#550 said a failure "only happens near a border"; it happened anywhere, and
+the reviewer found it.

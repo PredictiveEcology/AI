@@ -3,7 +3,7 @@
   "name": "shared-conventions",
   "displayName": "Shared SpaDES/LandR Conventions",
   "version": "0.1.0",
-  "description": "Ecosystem-agnostic skills used across both LandR and the SpaDES toolkit: writing and running unit and integration tests (tests/unitTests.R, tests/testthat/, simInit()/spades() fixtures), and code-level documentation (in-code comments, module defineModule() metadata, roxygen2, NEWS.md craft).",
+  "description": "Ecosystem-agnostic skills used across both LandR and the SpaDES toolkit: writing and running unit and integration tests (tests/unitTests.R, tests/testthat/, simInit()/spades() fixtures), what to test (scenarios, combinations, workflows, fault injection, before/after comparisons) and which findings to fix now, and code-level documentation (in-code comments, module defineModule() metadata, roxygen2, NEWS.md craft).",
   "author": {
     "name": "PredictiveEcology"
   },
